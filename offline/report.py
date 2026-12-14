@@ -80,4 +80,14 @@ footer{{margin:22px 0}}a{{display:inline-block;color:#145990;margin:0 18px 8px 0
 <p>{d['capture_note']} 全流程處理速度會受電腦效能影響，離線解碼不依播放速度抽格。</p>
 <footer>這份報告只核對解碼與時間資料，尚未執行球路、擊球或姿態辨識。</footer>
 {links}</main></html>"""
+    if d.get("analysis") == "orange":
+        html = html.replace("PHASE 2A.2", "PHASE 2B").replace(
+            "這份報告只核對解碼與時間資料，尚未執行球路、擊球或姿態辨識。",
+            '此處只驗收解碼與時間軸，橘球結果請另見 <a href="ball.json">統計</a><a href="ball.csv">逐格辨識</a>。')
+    if d.get("ball_counts"):
+        counts = d["ball_counts"]
+        text = (f'<section><h2>橘球辨識</h2>觀測 {counts["observed"]} 格　推估 {counts["estimated"]} 格　'
+                f'未辨識 {counts["missing"]} 格　失敗 {counts["error"]} 格'
+                '<p>觀測格數是演算法選中的格數，可能包含誤判。只有具備標註的影片才能計算辨識準確度。</p></section>')
+        html = html.replace("<footer>此處只驗收解碼與時間軸，橘球結果請另見",text+"<footer>橘球結果請另見")
     (out/"驗收報告.html").write_text(html, encoding="utf8")

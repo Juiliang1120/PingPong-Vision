@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>橘球分析室 · PingPong Vision</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f7;color:#192536;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif}
+header,.row,.tools,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{background:white;padding:15px 4vw;border-bottom:1px solid #e0e5ea}
+.logo{width:25px;height:25px;border-radius:50%;background:radial-gradient(circle at 34% 25%,#ffc365,#f87315 70%);box-shadow:inset 0 -2px 2px #b5641222}
+strong{font-size:17px;letter-spacing:-.25px}.end{margin-left:auto}.local{font-size:13px;color:#14604e;background:#e8f7f1;padding:4px 10px;border-radius:24px}
+main{max-width:1660px;padding:24px 4vw;margin:auto}h1{font-size:clamp(22px,2vw,30px);margin:0}h2{font-size:18px;margin:0 0 12px}
+p{margin:9px 0}small,.muted,#pts{color:#55677a;font-size:13px}.bar{margin-bottom:16px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}
+section,aside{background:white;border-radius:18px;box-shadow:0 2px 10px #23354609;border:1px solid #dfe4eb;overflow:hidden}
+aside,.controls{padding:18px}aside{min-height:320px}.stage{background:#101a26;position:relative;text-align:center;line-height:0}
+canvas{max-width:100%;max-height:64vh;cursor:crosshair;touch-action:none;user-select:none}
+#lens{position:absolute;pointer-events:none;top:12px;right:12px;width:134px;border:2px solid white;border-radius:50%;box-shadow:0 2px 12px #0004}
+button,input{font:inherit;accent-color:#1664cc}button{border:0;padding:9px 13px;cursor:pointer;border-radius:10px;color:#273c56;background:#eef2f6;font-weight:550}
+button:hover{filter:brightness(.96)}button:disabled{opacity:.45;cursor:default}
+.primary,button[aria-pressed=true]{background:#155ecc;color:white}.primary{width:100%;padding:12px;margin-top:10px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:7px}#hint{padding:11px;background:#eff5ff;border-radius:10px;color:#234f8b;font-size:14px}
+#slider,progress{width:100%;margin:5px 0 12px}#frame,#size{border:1px solid #d2dbe6;border-radius:8px;width:84px;padding:6px;color:inherit}
+#pts,#stat,#numbers{font-variant-numeric:tabular-nums}hr{border:0;border-top:1px solid #e4e9ef;margin:16px 0}
+#notice{background:#ffedda;color:#883d0e;border-radius:10px;padding:10px;margin-bottom:12px}
+#stat{background:#edf5ff;color:#14447d;padding:10px;border-radius:8px}
+#numbers{display:grid;grid-template-columns:1fr 1fr;gap:8px}#numbers div{border-radius:10px;background:#f3f6fa;padding:10px}#numbers b{display:block;font-size:22px}
+#sampleColor{display:inline-block;width:16px;height:16px;vertical-align:middle;border-radius:50%;background:#dfe4eb}
+[hidden]{display:none!important}footer{margin:18px 0;color:#617184;font-size:13px}
+@media(max-width:960px){.layout{grid-template-columns:1fr}aside{min-height:0}main{padding:15px 3vw}.controls{padding:12px}.row{gap:6px}}
+</style>
+<header><span class="logo"></span><strong>PingPong Vision</strong><small>Phase 2B</small><span class="end local">●　本機離線分析</span></header>
+<main>
+<div class="bar"><h1>橘球分析室</h1><span class="end muted" id="meta"></span></div>
+<div role="alert" id="notice" hidden></div>
+<div class="layout">
+<section>
+<div class="stage"><canvas id="view" aria-label="橘球取樣與球桌校正"></canvas><canvas id="lens" width="180" height="180" hidden></canvas></div>
+<div class="controls">
+<input id="slider" aria-label="來源影格" type="range" min="0" value="0">
+<div class="row">
+<button id="prev" aria-label="上一格">‹ 上一格</button><button id="play">慢放</button><button id="next">下一格 ›</button>
+<label class="end">影格 <input id="frame" type="number" min="0" value="0"></label><small id="total"></small>
+</div>
+<div class="row" style="margin-top:12px"><span id="pts"></span><label class="end"><input type="checkbox" id="overlay" checked> 疊加標記</label></div>
+</div>
+</section>
+<aside>
+<div id="setup">
+<h2>校正目標</h2>
+<div class="tools">
+<button data-mode="ball" aria-pressed="true">① 橘球取樣</button><button data-mode="table">② 球桌四角</button>
+<button data-mode="roi">搜尋範圍</button><button data-mode="exclude">排除鄰桌</button>
+</div>
+<p id="hint"></p>
+<div class="row"><span id="sampleColor"></span><span id="colorText">尚未取樣</span></div>
+<p><label>球徑 <input id="size" type="number" step="0.1" min="4" disabled> px</label></p>
+<p id="geometry" class="muted"></p>
+<div class="row"><button id="undo">復原此步驟</button><button id="clear">全部清除</button></div>
+<hr>
+<small>預設搜尋全畫面。若要限制範圍，請為高吊球及桌外擊球保留空間。紅色區域不納入搜尋。</small>
+<button class="primary" id="start" disabled>開始逐格分析</button>
+</div>
+<div id="busy" hidden><h2>分析中</h2><p id="step"></p><progress id="progress"></progress><p id="rate"></p><p>請保持終端機開啟。處理速度不影響來源格數。</p><button id="cancel">取消分析</button></div>
+<div id="results" hidden>
+<h2 id="title"></h2>
+<div id="numbers"></div>
+<p id="stat"></p>
+<p class="muted">綠圈為觀測，黃虛線為推估。分數是候選可信程度，未經機率校準。未辨識不代表畫面中沒有球。</p>
+<label><input id="all" type="checkbox"> 顯示全部候選框</label>
+<button id="jump" class="primary">跳到下一段球路</button>
+<hr><div class="row"><button id="folder">開啟報告</button><button id="reset">重新校正</button></div>
+</div>
+</aside></div>
+<footer>影格從 0 開始，可用 ← → 逐格檢視。慢放依序顯示每格，速度受解碼影響。PTS 為媒體時間，本階段不提供真實球速。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), canvas=$('view'), ctx=canvas.getContext('2d')
+const hints={ball:'找到清楚的橘球，在球心按住並拖到球緣。右上放大鏡可協助對準。',table:'沿球桌邊緣依序點四角，順時針或逆時針皆可。',roi:'拖曳矩形框出搜尋範圍。再次拖曳會取代原範圍。',exclude:'拖曳框住鄰桌或其他干擾物。可新增多個排除區。'}
+const empty=()=>({table:[],exclude:[],roi:null})
+let cfg=empty(),mode='ball',photo,current,drag,index=0,running=false,summary=null,playing=false,loading=false,limit=0,sessionBase
+function warn(t=''){$('notice').textContent=t;$('notice').hidden=!t}
+async function api(action,body={}){
+ const response=await fetch(action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const obj=await response.json()
+ if(!response.ok)throw Error(obj.error||'本機工作階段失效，請重新啟動')
+ return obj
+}
+function choose(m){
+ mode=m
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===m))
+ $('hint').textContent=hints[m]
+ $('overlay').checked=true
+ draw()
+}
+function update(){
+ $('colorText').textContent=cfg.hsv?'HSV '+cfg.hsv.join(' · '):'尚未取樣'
+ $('sampleColor').style.background=cfg.hsv?'hsl('+cfg.hsv[0]*2+',94%,53%)':''
+ $('size').disabled=!cfg.hsv
+ $('size').value=cfg.diameter||''
+ $('geometry').textContent='桌角 '+cfg.table.length+' / 4　'+(cfg.roi?'已限區':'全畫面')+'　排除 '+cfg.exclude.length+' 區'
+ $('start').disabled=!(cfg.hsv&&cfg.table.length===4&&cfg.diameter>=4)
+ draw()
+}
+function draw(cursor){
+ if(!photo)return
+ ctx.drawImage(photo,0,0)
+ if(!$('overlay').checked)return
+ const w=Math.max(1,canvas.width/canvas.getBoundingClientRect().width)
+ ctx.lineWidth=2*w
+ function ring(x,y,r,color,dash=false){
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle=color
+  ctx.setLineDash(dash?[4*w,3*w]:[]);ctx.stroke();ctx.setLineDash([])
+ }
+ function box([a,b],color){
+  ctx.strokeStyle=color;ctx.fillStyle=color+'2b'
+  const xy=[...a,b[0]-a[0],b[1]-a[1]]
+  ctx.fillRect(...xy);ctx.strokeRect(...xy)
+ }
+ if(!summary){
+  if(cfg.roi)box(cfg.roi,'#64e2ff')
+  for(const b of cfg.exclude)box(b,'#ff5555')
+  if(cfg.table.length){
+   ctx.beginPath();ctx.strokeStyle='#89fdee'
+   cfg.table.forEach(p=>ctx.lineTo(...p))
+   if(cfg.table.length===4)ctx.closePath()
+   ctx.stroke()
+   for(const p of cfg.table)ring(...p,4*w,'white')
+  }
+  if(drag&&cursor){
+   if(mode==='ball')ring(...drag,Math.hypot(drag[0]-cursor[0],drag[1]-cursor[1]),'#ffce48')
+   if(mode==='roi'||mode==='exclude')box([drag,cursor],mode==='roi'?'#64e2ff':'#ff5555')
+  }
+ }
+ const t=current?.track
+ if(!t)return
+ if($('all').checked)for(const c of t.candidates){
+  ctx.strokeStyle='#72ccff';ctx.strokeRect(c.x-c.width/2,c.y-c.height/2,c.width,c.height)
+ }
+ let prev
+ for(const p of current.trail){
+  if(prev&&p.idx===prev.idx+1){
+   ctx.beginPath();ctx.moveTo(prev.x,prev.y);ctx.lineTo(p.x,p.y)
+   const gap=p.kind==='estimated'||prev.kind==='estimated'
+   ctx.strokeStyle=gap?'#ffdc56':'#46ffae';ctx.setLineDash(gap?[3*w,3*w]:[])
+   ctx.stroke();ctx.setLineDash([])
+  }
+  prev=p
+ }
+ if(t.x!==null)ring(t.x,t.y,cfg.diameter*.65+4*w,t.kind==='estimated'?'#ffdc56':'#46ffae',t.kind==='estimated')
+}
+function pause(){playing=false;$('play').textContent='慢放'}
+async function show(i){
+ if(loading||running)return false
+ loading=true
+ try{
+  const k=Math.min(limit,Math.max(0,Math.round(i)))
+  const data=await api('frame',{index:k})
+  const img=new Image()
+  img.src='data:image/jpeg;base64,'+data.image
+  await img.decode()
+  photo=img;current=data;index=k
+  $('slider').value=$('frame').value=k
+  const t=data.track
+  $('pts').textContent='原始 PTS '+data.pts+' × '+sessionBase+(t?'　播放 PTS '+(t.playback??'未知')+' × '+t.playback_base:'')
+  if(t)$('stat').textContent=({observed:'觀測',estimated:'推估',missing:'未辨識'})[t.kind]+
+      (t.confidence!==null?'　信心 '+t.confidence.toFixed(3):'')+'　候選 '+t.candidates.length
+  warn();draw();return true
+ }catch(e){pause();current=null;photo=null;ctx.clearRect(0,0,canvas.width,canvas.height);$('pts').textContent='';$('stat').textContent='無法核對此格';warn(e.message);return false}
+ finally{loading=false}
+}
+function go(i){pause();show(i)}
+$('prev').onclick=()=>go(index-1)
+$('next').onclick=()=>go(index+1)
+$('frame').onchange=$('slider').onchange=e=>go(+e.target.value)
+$('play').onclick=async()=>{
+ if(playing)return pause()
+ playing=true;$('play').textContent='暫停'
+ while(playing&&index<limit&&await show(index+1))await new Promise(r=>setTimeout(r,90))
+ pause()
+}
+document.onkeydown=e=>{
+ if(e.target.tagName==='INPUT')return
+ if(e.key==='ArrowRight')go(index+1)
+ if(e.key==='ArrowLeft')go(index-1)
+}
+function point(e){
+ const r=canvas.getBoundingClientRect()
+ return [Math.min(canvas.width-1,Math.max(0,Math.floor((e.clientX-r.left)*canvas.width/r.width))),
+         Math.min(canvas.height-1,Math.max(0,Math.floor((e.clientY-r.top)*canvas.height/r.height)))]
+}
+canvas.onpointerdown=e=>{
+ if(!photo||summary||running||loading)return
+ pause();warn();drag=point(e);canvas.setPointerCapture(e.pointerId)
+ $('overlay').checked=true
+}
+canvas.onpointermove=e=>{
+ if(!photo||summary||running)return
+ const p=point(e)
+ if(drag)draw(p)
+ const lens=$('lens'),c=lens.getContext('2d')
+ lens.hidden=false;lens.style.right=p[0]>canvas.width*.7?'auto':'12px';lens.style.left=p[0]>canvas.width*.7?'12px':'auto'
+ c.fillStyle='#16202c';c.fillRect(0,0,180,180)
+ c.drawImage(canvas,p[0]-24,p[1]-24,48,48,0,0,180,180)
+ c.strokeStyle='white';c.beginPath();c.moveTo(77,90);c.lineTo(103,90);c.moveTo(90,77);c.lineTo(90,103);c.stroke()
+}
+canvas.onpointerleave=()=>{$('lens').hidden=true}
+canvas.onpointercancel=()=>{drag=null;draw()}
+canvas.onpointerup=async e=>{
+ if(!drag)return
+ const a=drag,b=point(e)
+ drag=null;$('lens').hidden=true
+ try{
+  if(mode==='ball'){
+   Object.assign(cfg,await api('sample',{index,a,b}));choose('table')
+  }else if(mode==='table'){
+   if(cfg.table.length===4)cfg.table=[]
+   cfg.table.push(b)
+  }else if(mode==='roi')cfg.roi=[a,b]
+  else cfg.exclude.push([a,b])
+ }catch(e){warn(e.message)}
+ update()
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>choose(b.dataset.mode))
+$('undo').onclick=()=>{
+ if(mode==='ball'){delete cfg.hsv;delete cfg.diameter}
+ else if(mode==='roi')cfg.roi=null
+ else cfg[mode].pop()
+ update()
+}
+$('clear').onclick=()=>{cfg=empty();choose('ball');update()}
+$('size').onchange=e=>{cfg.diameter=+e.target.value;update()}
+$('overlay').onchange=$('all').onchange=()=>draw()
+function panel(id){for(const name of ['setup','busy','results'])$(name).hidden=name!==id}
+async function sync(){
+ const s=await api('state')
+ running=s.running;summary=s.summary
+ if(!sessionBase){
+  canvas.width=s.width;canvas.height=s.height;sessionBase=s.base
+  $('meta').textContent=s.width+' × '+s.height+'　原尺寸分析'
+  if(s.config)cfg=s.config
+  choose('ball');update()
+ }
+ limit=Math.max(0,(summary?summary.decoded:s.count)-1)
+ $('slider').max=$('frame').max=limit;$('total').textContent='/ '+limit
+ for(const id of ['slider','prev','play','next','frame'])$(id).disabled=running
+ if(running){
+  panel('busy')
+  const r=s.report
+  $('step').textContent=r.stage||'準備分析'
+  $('progress').max=r.progress_total||1
+  if(r.progress_total)$('progress').value=r.progress||0
+  else $('progress').removeAttribute('value')
+  $('rate').textContent=r.stage_fps?(r.progress+' / '+(r.progress_total||'未知')+' 格　'+r.stage_fps.toFixed(1)+' 格／秒'):''
+  setTimeout(()=>sync().catch(e=>warn(e.message)),900)
+  return
+ }
+ if(summary){
+  panel('results');cfg=s.config;drag=null
+  $('title').textContent=({verified:'逐格核對通過',review:'時間軸需檢查',interrupted:'已取消，結果不完整',failed:'分析失敗'})[summary.audit]
+  const n=summary.counts
+  $('numbers').innerHTML=[['處理／宣告',summary.processed+' / '+(summary.declared||'?')],['觀測',n.observed],['推估',n.estimated],['未辨識',n.missing],['失敗',n.error],['軌跡段數',summary.segments]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')
+  $('jump').disabled=!n.observed
+ }else panel('setup')
+ if(!summary||summary.decoded)await show(index)
+ else {current=null;draw();$('stat').textContent='沒有可檢視的辨識結果'}
+ if(s.error)warn(s.error)
+}
+$('start').onclick=async()=>{
+ pause();warn();$('start').disabled=true;$('cancel').disabled=false
+ try{await api('start',cfg);await sync()}catch(e){warn(e.message);update()}
+}
+$('cancel').onclick=async()=>{await api('cancel');$('cancel').disabled=true}
+$('reset').onclick=async()=>{pause();await api('reset');current=null;await sync();update()}
+$('folder').onclick=()=>api('folder').catch(e=>warn(e.message))
+$('jump').onclick=async()=>{pause();const r=await api('jump',{index});go(r.index)}
+sync().catch(e=>warn(e.message))
+</script>
+</html>

@@ -25,7 +25,7 @@ def identity(path):
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns
 
 
-def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
+def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None, ball=False, cancelled=None):
     """visit(sample) receives a native PyAV VideoFrame and its two clocks synchronously."""
     start = time.monotonic()
     initial = identity(path)
@@ -35,6 +35,8 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
                 capture_note="PTS 表示媒體時間。未驗證實際拍攝時鐘或慢動作區間，禁止據此換算真實球速。",
                 system=platform.system(), machine=platform.machine(), pyav=av.__version__,
                 libavcodec=av.library_versions["libavcodec"])
+    if ball:
+        data["analysis"] = "orange"
     last_progress = start
 
     def save():
@@ -44,8 +46,12 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
 
     def progress(stage, n, total, since):
         nonlocal last_progress
+        if cancelled and cancelled():
+            raise KeyboardInterrupt
         now = time.monotonic()
         if n == 1 or now-last_progress >= 2:
+            if ball:
+                data.update(stage=stage, progress=n, progress_total=total, stage_fps=n/max(now-since, 1e-6))
             last_progress = now
             print(f"{stage} {n:,} / {total or '未知'} 格　{n/max(now-since, 1e-6):.1f} 格/秒", flush=True)
             save()
@@ -173,13 +179,15 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
         data["mean_playback_fps"] = float((data["decoded"]-1)/(prev-first))
     data["status"] = ("interrupted" if errors.get("interrupted") else "failed" if not finished
                       else "review" if errors else "verified")
+    for key in ("stage","progress","progress_total","stage_fps"):
+        data.pop(key, None)
     save()
     result = {"verified":"通過逐格解碼與雙時間軸核對", "review":"需檢查，未通過完整核對",
               "interrupted":"使用者已中斷，報告不完整", "failed":"讀取或解碼失敗，報告不完整"}
     pct = data["processed_percent"]
     speed = data.get("mean_playback_fps")
     summary = [
-        "PingPong Vision • Phase 2A.2　"+result[data["status"]],
+        ("PingPong Vision • Phase 2B　" if ball else "PingPong Vision • Phase 2A.2　")+result[data["status"]],
         f"來源宣告 {expected or '未知'} 格　播放參照 {info.get('playback_frames',0)} 格",
         f"已解碼 {data['decoded']} 格　處理成功 {data['processed']} 格　對上播放 PTS {data['paired']} 格",
         f"已解碼但處理失敗 {data['failed_frames']} 格　來源短缺 {data['missing_raw'] if data['missing_raw'] is not None else '未知'} 格",
@@ -187,7 +195,7 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
         "依 PTS 的平均播放 FPS "+(f"{speed:.4f}" if speed else "無法判定"),
         f"含核對耗時 {data['elapsed_seconds']:.2f} 秒　全流程平均 {data['end_to_end_fps']:.2f} 格/秒",
         f"音軌 {len(info.get('audio',[]))} 條　音訊封包 {info.get('audio_packets',0)} 個，原檔保留",
-        data["capture_note"], "本次僅驗收解碼與時間軸。未執行桌球或姿態辨識。",
+        data["capture_note"], "橘球結果另見 ball.json 和 ball.csv。核對通過只代表解碼與時間資料完整。" if ball else "本次僅驗收解碼與時間軸。未執行桌球或姿態辨識。",
     ]
     if errors:
         summary.append("異常項目見 issues.csv　"+str(dict(errors)))
