@@ -6,10 +6,10 @@ import subprocess
 import sys
 import tempfile
 
-from playwright.sync_api import sync_playwright, expect
 
 
 def exercise(url):
+    from playwright.sync_api import sync_playwright, expect
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
         page = browser.new_page(viewport={"width":1400,"height":920})
@@ -19,6 +19,14 @@ def exercise(url):
         assert page.request.post(url+"state",data={}).status == 403
         page.goto(url)
         expect(page.locator("#pts")).to_contain_text("原始 PTS")
+        expect(page.locator("#colorInfo")).to_contain_text("PNG")
+        page.locator("#zoom").click()
+        assert page.locator("#view").bounding_box()["width"]==1920
+        page.locator("#zoom").click()
+        page.locator("#viewMode").click()
+        expect(page.locator("#colorInfo")).to_contain_text("辨識用")
+        page.locator("#viewMode").click()
+        expect(page.locator("#colorInfo")).to_contain_text("標準預覽")
         page.locator("#frame").fill("10")
         page.locator("#frame").press("Enter")
         expect(page.locator("#slider")).to_have_value("10")
@@ -42,6 +50,13 @@ def exercise(url):
         page.locator('[data-mode="exclude"]').click()
         drag(200,100,1750,300)
         page.locator("#start").click()
+        expect(page.locator("#busy")).to_be_visible()
+        expect(page.locator("#nav")).to_be_hidden()
+        expect(page.locator("#detail")).to_contain_text("尚未搜尋橘球")
+        expect(page.locator("#stamp")).to_contain_text("校正畫面")
+        expect(page.locator("#stamp")).to_contain_text("分析快照",timeout=30000)
+        expect(page.locator("#step")).to_have_text("逐格搜尋橘球")
+        expect(page.locator("#liveStatus")).to_contain_text("候選")
         expect(page.locator("#title")).to_have_text("逐格核對通過",timeout=45000)
         expect(page.locator("#stat")).to_contain_text("觀測")
         page.locator("#frame").fill("18")
@@ -56,6 +71,7 @@ def exercise(url):
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
         page.locator("#reset").click()
         expect(page.locator("#setup")).to_be_visible()
+        page.wait_for_load_state("networkidle")
         assert not errors,errors
         browser.close()
         print("PASS: local access, sample, geometry, analysis, seek, overlay, mobile width, reset")
@@ -65,7 +81,7 @@ if __name__=="__main__":
     with tempfile.TemporaryDirectory() as folder:
         movie = str(Path(folder)/"synthetic.mov")
         wd = Path(__file__).resolve().parent
-        subprocess.run([sys.argv[1],"-B","-c","from test_ball import clip;import sys;clip(sys.argv[1])",movie],
+        subprocess.run([sys.argv[1],"-B","-c","from test_ball import clip;import sys;clip(sys.argv[1],144)",movie],
                        cwd=wd,check=True)
         proc = subprocess.Popen([sys.argv[1],"-B","studio.py",movie,"--no-browser","--reports",folder],
                                 cwd=wd,text=True,stdout=subprocess.PIPE)

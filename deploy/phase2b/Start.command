@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 unset PYTHONHOME PYTHONPATH FFREPORT
-echo "PingPong Vision • Phase 2B　橘球逐格辨識"
+echo "PingPong Vision • Phase 2B.1　橘球逐格辨識"
 if [[ $(uname -s) != Darwin || $(uname -m) != arm64 || $(sw_vers -productVersion | cut -d. -f1) -lt 14 ]]; then
   echo "需要 macOS 14 以上的 Apple Silicon Mac，請使用原生終端機。"
   exit 1

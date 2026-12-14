@@ -21,7 +21,7 @@ def write_json(path, obj):
     temp.replace(path)
 
 
-def analyze(movie, out, settings, **kwargs):
+def analyze(movie, out, settings, *, on_frame=None, **kwargs):
     start = time.monotonic()
     cfg = calibrate(settings, settings["width"], settings["height"])
     detector, tracker = Detector(cfg), Tracker(cfg)
@@ -32,9 +32,10 @@ def analyze(movie, out, settings, **kwargs):
         x real, y real, confidence real, candidates text)""")
     previous = None
     last_index = None
+    observations = 0
 
     def visit(sample):
-        nonlocal previous, last_index
+        nonlocal previous, last_index, observations
         i, frame, t = sample.index, sample.frame, sample.raw_time
         if last_index != i-1:
             detector.reset()
@@ -48,7 +49,9 @@ def analyze(movie, out, settings, **kwargs):
                     str(sample.playback_base), sample.position, raw))
         if i % 250 == 0:
             db.commit()
-        for k,seg,kind,x,y,score in tracker.step(i,t,candidates):
+        patches = tracker.step(i,t,candidates)
+        observations += len(patches)
+        for k,seg,kind,x,y,score in patches:
             db.execute("update tracks set kind=?,segment=?,x=?,y=?,confidence=? where idx=?",
                        (kind,seg,x,y,score,k))
             # A new segment emits two seeds. Only bridge observations in the same segment.
@@ -63,6 +66,8 @@ def analyze(movie, out, settings, **kwargs):
                                    (seg,round(px,3),round(py,3),round(min(score,old_score)*.5,4),idx))
             previous = (k,seg,t,x,y,score)
         last_index = i
+        if on_frame is not None:
+            on_frame(sample, candidates, patches[-1] if patches else None, observations)
 
     try:
         result = audit(movie,out,visit=visit,ball=True,**kwargs)

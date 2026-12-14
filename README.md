@@ -2,11 +2,13 @@
 
 以 Apple Silicon Mac 為優先的離線桌球影片分析工具。基於 [orientpine/pingpong-vision v1.1.35](https://github.com/orientpine/pingpong-vision/tree/1fd823bc319e1233a9575668635d123cba777ba7) 開發，保留原始 MIT 授權與第三方聲明。
 
-## Phase 2B · 橘球分析室
+## Phase 2B.1 · 橘球分析室
 
-[下載 Mac 版 ZIP](https://github.com/Juiliang1120/PingPong-Vision/raw/refs/heads/phase2b/orange-ball/downloads/PingPong-Vision-Phase2B-Mac.zip) · [安裝、校正與移除](deploy/phase2b/README.md) · [可重現測試與限制](offline/PHASE2B.md) · [SHA-256](downloads/SHA256SUMS)
+[下載 Mac 版 ZIP](https://github.com/Juiliang1120/PingPong-Vision/raw/refs/heads/phase2b/preview-progress/downloads/PingPong-Vision-Phase2B-1-Mac.zip) · [安裝、校正與移除](deploy/phase2b/README.md) · [可重現測試與限制](offline/PHASE2B.md) · [SHA-256](downloads/SHA256SUMS)
 
-解壓後雙擊 `PingPong-Vision-Phase2B/Start.command`，選取影片。待本機網頁開啟，找到清楚的橘球，從球心拖到球緣，再沿桌緣點四角。可另外框選搜尋範圍及排除鄰桌。按「開始逐格分析」，完成後可逐格檢視綠色觀測圈、黃色推估圈和候選框。
+解壓後雙擊 `PingPong-Vision-Phase2B-1/Start.command`，選取影片。待本機網頁開啟，找到清楚的橘球，從球心拖到球緣，再沿桌緣點四角。可另外框選搜尋範圍及排除鄰桌。按「開始逐格分析」，完成後可逐格檢視綠色觀測圈、黃色推估圈和候選框。
+
+2B.1 的本機預覽使用無損 PNG，針對標記為 HLG／PQ 的影片提供 SDR 預覽。可切換辨識用色彩、原尺寸顯示，並查看各階段進度和搜尋快照。
 
 延續 2A.2 的原尺寸解碼與兩條時間軸核對。只分析一顆橘球。測試使用合成橘球和公開白球影片，真實橘球辨識率與 M4 效能尚待驗證。僅監聽本機，首次需連網下載已鎖定雜湊的執行元件。
 

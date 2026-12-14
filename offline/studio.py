@@ -1,5 +1,5 @@
 """Loopback-only calibration and frame inspector. No upload or path APIs."""
-import base64
+import time
 from contextlib import closing
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,7 +14,7 @@ import threading
 import traceback
 
 import av
-import cv2 as cv
+from display import describe, png
 
 from ball import analyze, arguments, prepare
 from decode import identity
@@ -90,6 +90,7 @@ class Preview:
                         if frame.is_corrupt or frame.decode_error_flags:
                             raise ValueError("此格解碼異常")
                         self.image = pixels(frame)
+                        self.frame = frame
                         self.current = (i,ref)
                         return self.image
                     if frame.pts is not None and frame.pts > ref[0]:
@@ -113,6 +114,27 @@ class Session:
         self.worker = self.out = self.config = self.summary = self.error = None
         self.stop = threading.Event()
         self.lock = threading.Lock()
+        self.live = None
+        self.next_update = 0
+
+    def snapshot(self, sample, candidates, observed, total):
+        # One reference only. Rendering belongs to the HTTP reader, not the audit.
+        now = time.monotonic()
+        if now < self.next_update:
+            return
+        self.next_update = now + 1.5
+        self.live = (sample.frame, dict(index=sample.index, pts=sample.frame.pts,
+                     base=str(sample.frame.time_base), candidates=[vars(c) for c in candidates],
+                     observed=observed, observations=total))
+
+    def latest(self, body):
+        snapshot = self.live
+        if not snapshot:
+            return {}
+        frame, data = snapshot
+        if body.get("index") == data["index"]:
+            return {}
+        return dict(**data, image=png(frame,body.get("detector",False)), color=describe(frame))
 
     def busy(self):
         return self.worker is not None and self.worker.is_alive()
@@ -121,10 +143,12 @@ class Session:
         try:
             self.preview.verify()
             self.summary = analyze(self.preview.path,self.out,self.config,
-                                   cancelled=self.stop.is_set,**self.options)
+                                   cancelled=self.stop.is_set,on_frame=self.snapshot,**self.options)
         except Exception as exc:
             traceback.print_exc()
             self.error = "處理失敗，請檢查終端機與儲存空間（"+type(exc).__name__+"）"
+        finally:
+            self.live = None
 
     def state(self):
         busy = self.busy()
@@ -132,10 +156,10 @@ class Session:
         if self.out and (self.out/"report.json").is_file():
             report = json.loads((self.out/"report.json").read_text())
         return dict(width=self.w,height=self.h,count=self.preview.count,base=self.preview.base,
-                    running=busy,config=self.config,summary=None if busy else self.summary,
+                    color=describe(self.preview.frame),running=busy,config=self.config,summary=None if busy else self.summary,
                     error=self.error or report.get("error"),report=report)
 
-    def inspect(self,i):
+    def inspect(self,i,detector_view=False):
         track, trail, ref = None, [], None
         if self.summary:
             with closing(sqlite3.connect(self.out/"tracks.sqlite")) as db:
@@ -149,23 +173,22 @@ class Session:
                 trail = [dict(r) for r in db.execute(
                     "select idx,kind,x,y from tracks where segment=? and idx between ? and ? order by idx",
                     (track["segment"],i-23,i))]
-        image = self.preview.get(i,ref)
-        ok, encoded = cv.imencode(".jpg",image,[cv.IMWRITE_JPEG_QUALITY,94])
-        if not ok:
-            raise ValueError("預覽轉換失敗")
-        return dict(image=base64.b64encode(encoded).decode(),pts=self.preview.current[1][0],
-                    track=track,trail=trail)
+        self.preview.get(i,ref)
+        return dict(image=png(self.preview.frame,detector_view),pts=self.preview.current[1][0],
+                    color=describe(self.preview.frame),track=track,trail=trail)
 
     def action(self, action, body):
         if action == "state":
             return self.state()
+        if action == "live":
+            return self.latest(body)
         if action == "cancel":
             self.stop.set()
             return {}
         if self.busy():
             raise ValueError("正在分析，完成後可逐格檢視")
         if action == "frame":
-            return self.inspect(int(body["index"]))
+            return self.inspect(int(body["index"]),body.get("detector",False))
         if action == "jump" and self.summary:
             with closing(sqlite3.connect(self.out/"tracks.sqlite")) as db:
                 starts = "select min(idx) as start from tracks where kind='observed' group by segment"
@@ -182,6 +205,7 @@ class Session:
             print("報告目錄",self.out,flush=True)
             self.config = config
             self.error = self.summary = None
+            self.next_update = 0
             self.stop.clear()
             self.worker = threading.Thread(target=self.run)
             self.worker.start()
@@ -211,7 +235,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            # The user can close or refresh Safari while a PNG is being served.
+            self.close_connection = True
 
     def valid(self):
         return (self.headers.get("Host") == self.server.host and

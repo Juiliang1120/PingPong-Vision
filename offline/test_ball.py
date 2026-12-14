@@ -39,7 +39,7 @@ def picture(i):
     return img
 
 
-def clip(path):
+def clip(path, count=48):
     cmd = ["ffmpeg","-v","error","-f","rawvideo","-pix_fmt","bgr24","-s","1920x1080",
            "-r","120","-i","-","-f","lavfi","-i","sine=duration=0.45:sample_rate=48000",
            "-vf","settb=1/2400,setpts=PTS+mod(N\\,2)","-enc_time_base","1:2400",
@@ -48,8 +48,8 @@ def clip(path):
            "-x265-params","pools=none:frame-threads=1:log-level=error:keyint=12:bframes=3",
            "-c:a","aac",str(path)]
     with subprocess.Popen(cmd,stdin=subprocess.PIPE) as proc:
-        for i in range(48):
-            proc.stdin.write(picture(i).tobytes())
+        for i in range(count):
+            proc.stdin.write(picture(min(i,47)).tobytes())
         proc.stdin.close()
         assert proc.wait()==0
 

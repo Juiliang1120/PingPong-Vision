@@ -44,14 +44,14 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None, bal
         tmp.write_text(json.dumps(data, ensure_ascii=True, indent=2)+"\n", encoding="utf8")
         tmp.replace(out / "report.json")
 
-    def progress(stage, n, total, since):
+    def progress(stage, n, total, since, phase):
         nonlocal last_progress
         if cancelled and cancelled():
             raise KeyboardInterrupt
         now = time.monotonic()
         if n == 1 or now-last_progress >= 2:
             if ball:
-                data.update(stage=stage, progress=n, progress_total=total, stage_fps=n/max(now-since, 1e-6))
+                data.update(phase=phase, stage=stage, progress=n, progress_total=total, stage_fps=n/max(now-since, 1e-6))
             last_progress = now
             print(f"{stage} {n:,} / {total or '未知'} 格　{n/max(now-since, 1e-6):.1f} 格/秒", flush=True)
             save()
@@ -83,7 +83,7 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None, bal
                 print(f"{video['codec_name']} {video['width']}×{video['height']}　"
                       f"平均播放率 {video.get('avg_frame_rate')}　音軌 {len(src.info['audio'])} 條")
                 stage = "建立播放參照"
-                src.index_playback(lambda n: progress("① 核對播放時間軸", n, declared, start))
+                src.index_playback(lambda n: progress("① 核對播放時間軸", n, declared, start, 1))
                 stage = "原尺寸逐格解碼"
                 begin = time.monotonic()
                 data["index_seconds"] = begin-start
@@ -136,7 +136,7 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None, bal
                                      frame.time_base, seconds(raw), frame.duration, pos, sample.playback_index,
                                      frame.width, frame.height, frame.format.name, frame.rotation,
                                      int(frame.key_frame), crc, status])
-                    progress("② 原尺寸逐格解碼", i+1, src.info["raw_declared_frames"], begin)
+                    progress("② 原尺寸逐格搜尋橘球" if ball else "② 原尺寸逐格解碼", i+1, src.info["raw_declared_frames"], begin, 2)
                 data["decode_seconds"] = time.monotonic()-begin
                 data["decode_fps"] = data["decoded"]/max(1e-6, data["decode_seconds"])
                 expected = src.info["raw_declared_frames"]
@@ -179,7 +179,7 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None, bal
         data["mean_playback_fps"] = float((data["decoded"]-1)/(prev-first))
     data["status"] = ("interrupted" if errors.get("interrupted") else "failed" if not finished
                       else "review" if errors else "verified")
-    for key in ("stage","progress","progress_total","stage_fps"):
+    for key in ("phase","stage","progress","progress_total","stage_fps"):
         data.pop(key, None)
     save()
     result = {"verified":"通過逐格解碼與雙時間軸核對", "review":"需檢查，未通過完整核對",

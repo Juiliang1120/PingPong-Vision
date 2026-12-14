@@ -28,21 +28,41 @@ button:hover{filter:brightness(.96)}button:disabled{opacity:.45;cursor:default}
 #sampleColor{display:inline-block;width:16px;height:16px;vertical-align:middle;border-radius:50%;background:#dfe4eb}
 [hidden]{display:none!important}footer{margin:18px 0;color:#617184;font-size:13px}
 @media(max-width:960px){.layout{grid-template-columns:1fr}aside{min-height:0}main{padding:15px 3vw}.controls{padding:12px}.row{gap:6px}}
+section{min-width:0}.viewport{overflow:auto;max-height:64vh}
+.viewport.full #view{max-width:none;max-height:none;touch-action:auto}
+.controls{padding:12px 16px}.strip{padding:10px 14px;border-bottom:1px solid #e3e9f0;font-size:13px}
+.strip button{font-size:13px;padding:6px 10px}
+#steps{display:flex;gap:6px;list-style:none;padding:0;margin:0 0 18px}
+#steps li{flex:1;text-align:center;padding:8px 0;background:#eef1f5;border-radius:8px;font-size:13px;color:#576676}
+#steps .done{background:#e0f5ef;color:#126051}
+#steps .now{background:#155ecc;color:white}
+#step{margin:0}#percent{font-weight:650;color:#155ecc;font-size:20px}
+#progress{height:10px;margin:12px 0}#rate{margin-top:0;font-variant-numeric:tabular-nums}
+#detail,#liveStatus{font-size:14px;padding:12px;border-radius:10px;background:#eef5ff;color:#244e84}
+#liveStatus{background:#e9f7f2;color:#145845}
+#stamp{color:#294663;font-size:14px;font-variant-numeric:tabular-nums}
+#cancel{margin-top:12px}
 </style>
-<header><span class="logo"></span><strong>PingPong Vision</strong><small>Phase 2B</small><span class="end local">●　本機離線分析</span></header>
+<header><span class="logo"></span><strong>PingPong Vision</strong><small>Phase 2B.1</small><span class="end local">●　本機離線分析</span></header>
 <main>
 <div class="bar"><h1>橘球分析室</h1><span class="end muted" id="meta"></span></div>
 <div role="alert" id="notice" hidden></div>
 <div class="layout">
 <section>
-<div class="stage"><canvas id="view" aria-label="橘球取樣與球桌校正"></canvas><canvas id="lens" width="180" height="180" hidden></canvas></div>
+<div class="row strip">
+<span id="colorInfo" class="muted"></span>
+<button id="viewMode" class="end" aria-pressed="false">辨識用色彩</button>
+<button id="zoom" aria-pressed="false">原尺寸</button>
+</div>
+<div class="stage"><div class="viewport" id="viewport"><canvas id="view" aria-label="橘球取樣與球桌校正"></canvas></div><canvas id="lens" width="180" height="180" hidden></canvas></div>
 <div class="controls">
+<div id="stamp" hidden></div><div id="nav">
 <input id="slider" aria-label="來源影格" type="range" min="0" value="0">
 <div class="row">
 <button id="prev" aria-label="上一格">‹ 上一格</button><button id="play">慢放</button><button id="next">下一格 ›</button>
 <label class="end">影格 <input id="frame" type="number" min="0" value="0"></label><small id="total"></small>
 </div>
-<div class="row" style="margin-top:12px"><span id="pts"></span><label class="end"><input type="checkbox" id="overlay" checked> 疊加標記</label></div>
+</div><div class="row" style="margin-top:10px"><span id="pts"></span><label class="end"><input type="checkbox" id="overlay" checked> 疊加標記</label></div>
 </div>
 </section>
 <aside>
@@ -61,7 +81,14 @@ button:hover{filter:brightness(.96)}button:disabled{opacity:.45;cursor:default}
 <small>預設搜尋全畫面。若要限制範圍，請為高吊球及桌外擊球保留空間。紅色區域不納入搜尋。</small>
 <button class="primary" id="start" disabled>開始逐格分析</button>
 </div>
-<div id="busy" hidden><h2>分析中</h2><p id="step"></p><progress id="progress"></progress><p id="rate"></p><p>請保持終端機開啟。處理速度不影響來源格數。</p><button id="cancel">取消分析</button></div>
+<div id="busy" hidden>
+<ol id="steps"><li>1　時間軸</li><li>2　找橘球</li><li>3　報告</li></ol>
+<div class="row"><h2 id="step" aria-live="polite"></h2><span class="end" id="percent"></span></div>
+<progress id="progress" aria-label="本階段進度"></progress>
+<p id="rate"></p><p id="eta" class="muted"></p>
+<p id="detail"></p><p id="liveStatus" hidden></p>
+<p class="muted">本次只分析橘球，不包含揮拍、姿態或球速。請保持終端機開啟。</p>
+<button id="cancel">取消分析</button></div>
 <div id="results" hidden>
 <h2 id="title"></h2>
 <div id="numbers"></div>
@@ -72,13 +99,41 @@ button:hover{filter:brightness(.96)}button:disabled{opacity:.45;cursor:default}
 <hr><div class="row"><button id="folder">開啟報告</button><button id="reset">重新校正</button></div>
 </div>
 </aside></div>
-<footer>影格從 0 開始，可用 ← → 逐格檢視。慢放依序顯示每格，速度受解碼影響。PTS 為媒體時間，本階段不提供真實球速。</footer>
+<footer>預覽為無損 PNG，標記為 HDR 的影片會轉為 SDR 顯示。切換色彩不影響辨識。影格索引從 0 開始，可用 ← → 逐格檢視。慢放依序顯示每格，速度受解碼影響。PTS 為媒體時間，本階段不提供真實球速。</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id), canvas=$('view'), ctx=canvas.getContext('2d')
 const hints={ball:'找到清楚的橘球，在球心按住並拖到球緣。右上放大鏡可協助對準。',table:'沿球桌邊緣依序點四角，順時針或逆時針皆可。',roi:'拖曳矩形框出搜尋範圍。再次拖曳會取代原範圍。',exclude:'拖曳框住鄰桌或其他干擾物。可新增多個排除區。'}
 const empty=()=>({table:[],exclude:[],roi:null})
 let cfg=empty(),mode='ball',photo,current,drag,index=0,running=false,summary=null,playing=false,loading=false,limit=0,sessionBase
+let detector=false,liveIndex=-1
+function colorInfo(c){
+ const source=[c.format,c.gamut||c.matrix,c.transfer||'轉換曲線未知'].filter(Boolean).join(' · ')
+ const how=detector?'辨識用 8 位元色彩':c.hdr?'HDR 轉 SDR 預覽':'標準預覽'
+ $('colorInfo').textContent=source+' ｜ '+how+' · PNG'
+ $('colorInfo').title=[c.levels||'範圍未知',c.matrix||'矩陣未知','只調整顯示，不更動影片及辨識取樣'].join(' · ')
+}
+async function decodeImage(data){
+ const img=new Image()
+ img.src='data:image/png;base64,'+data.image
+ await img.decode()
+ colorInfo(data.color)
+ return img
+}
+$('viewMode').onclick=async()=>{
+ pause()
+ if(loading||running)return
+ detector=!detector
+ $('viewMode').setAttribute('aria-pressed',String(detector))
+ $('viewMode').textContent=detector?'返回標準預覽':'辨識用色彩'
+ await show(index)
+}
+$('zoom').onclick=()=>{
+ const full=$('viewport').classList.toggle('full')
+ $('zoom').textContent=full?'符合視窗':'原尺寸'
+ $('zoom').setAttribute('aria-pressed',String(full))
+ draw()
+}
 function warn(t=''){$('notice').textContent=t;$('notice').hidden=!t}
 async function api(action,body={}){
  const response=await fetch(action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -134,7 +189,7 @@ function draw(cursor){
  }
  const t=current?.track
  if(!t)return
- if($('all').checked)for(const c of t.candidates){
+ if(running||$('all').checked)for(const c of t.candidates){
   ctx.strokeStyle='#72ccff';ctx.strokeRect(c.x-c.width/2,c.y-c.height/2,c.width,c.height)
  }
  let prev
@@ -155,10 +210,8 @@ async function show(i){
  loading=true
  try{
   const k=Math.min(limit,Math.max(0,Math.round(i)))
-  const data=await api('frame',{index:k})
-  const img=new Image()
-  img.src='data:image/jpeg;base64,'+data.image
-  await img.decode()
+  const data=await api('frame',{index:k,detector})
+  const img=await decodeImage(data)
   photo=img;current=data;index=k
   $('slider').value=$('frame').value=k
   const t=data.track
@@ -232,12 +285,35 @@ $('clear').onclick=()=>{cfg=empty();choose('ball');update()}
 $('size').onchange=e=>{cfg.diameter=+e.target.value;update()}
 $('overlay').onchange=$('all').onchange=()=>draw()
 function panel(id){for(const name of ['setup','busy','results'])$(name).hidden=name!==id}
+function progressUI(stage,r){
+ const labels=['核對播放時間軸','逐格搜尋橘球','整理辨識報告']
+ const descriptions=[
+  '逐格讀取播放時間戳，建立與原始影片的對照。此時尚未搜尋橘球，下一步會從第一格開始辨識。',
+  '比對球色、大小和背景變化，沿移動方向追蹤候選。畫面定期更新快照，後端逐格處理。',
+  '正在匯出觀測、推估和未辨識影格，完成後可逐格檢視。']
+ Array.from($('steps').children).forEach((el,i)=>el.className=i+1===stage?'now':i+1<stage?'done':'')
+ $('step').textContent=labels[stage-1]
+ $('detail').textContent=descriptions[stage-1]
+ const n=r.progress||0,total=r.progress_total,fps=r.stage_fps
+ $('progress').max=total||1
+ if(total)$('progress').value=n
+ else $('progress').removeAttribute('value')
+ $('percent').textContent=total?(100*n/total).toFixed(1)+'%':''
+ $('rate').textContent=fps?n.toLocaleString()+' / '+(total?total.toLocaleString():'未知')+' 格　'+fps.toFixed(1)+' 格／秒':stage===3?'寫入本機資料夾…':'正在讀取影片與音軌資訊…'
+ const left=total&&fps&&n>1&&n<total?Math.ceil((total-n)/fps):0
+ $('eta').textContent=left?'本階段預估剩餘 '+(left>=60?Math.floor(left/60)+' 分 ':'')+left%60+' 秒':''
+ if(stage===1)$('stamp').textContent=photo?'校正畫面 · 影格索引 '+index+'　核對時間軸時畫面保持靜止':'核對時間軸中，開始搜尋橘球後顯示快照'
+ if(stage===2&&liveIndex===-1)$('stamp').textContent='正在準備第一張分析快照…'
+ if(stage===3)$('stamp').textContent='逐格搜尋已結束，正在輸出報告'
+}
 async function sync(){
  const s=await api('state')
+ $('nav').hidden=s.running;$('stamp').hidden=!s.running;$('viewMode').disabled=s.running
  running=s.running;summary=s.summary
  if(!sessionBase){
   canvas.width=s.width;canvas.height=s.height;sessionBase=s.base
-  $('meta').textContent=s.width+' × '+s.height+'　原尺寸分析'
+  $('meta').textContent=s.width+' × '+s.height+'　逐格分析 · 影片留在本機'
+  colorInfo(s.color)
   if(s.config)cfg=s.config
   choose('ball');update()
  }
@@ -246,15 +322,29 @@ async function sync(){
  for(const id of ['slider','prev','play','next','frame'])$(id).disabled=running
  if(running){
   panel('busy')
-  const r=s.report
-  $('step').textContent=r.stage||'準備分析'
-  $('progress').max=r.progress_total||1
-  if(r.progress_total)$('progress').value=r.progress||0
-  else $('progress').removeAttribute('value')
-  $('rate').textContent=r.stage_fps?(r.progress+' / '+(r.progress_total||'未知')+' 格　'+r.stage_fps.toFixed(1)+' 格／秒'):''
-  setTimeout(()=>sync().catch(e=>warn(e.message)),900)
+  const r=s.report, stage=r.phase||(r.status==='verified'||r.status==='review'?3:1)
+  cfg=s.config
+  try{
+   progressUI(stage,r)
+   if(stage===2){
+    const data=await api('live',{index:liveIndex,detector})
+    if(data.image){
+     photo=await decodeImage(data)
+     liveIndex=data.index
+     const p=data.observed
+     current={track:{x:p?p[3]:null,y:p?p[4]:null,kind:'observed',candidates:data.candidates},trail:[]}
+     $('stamp').textContent='分析快照 · 第 '+(liveIndex+1).toLocaleString()+' 格　'+(p?'綠圈為觀測':'此格暫無確認觀測')+'，藍框為候選'
+     $('pts').textContent='原始 PTS '+(data.pts??'未知')+' × '+data.base
+     $('liveStatus').hidden=false
+     $('liveStatus').textContent='快照中有 '+data.candidates.length+' 個候選。至此已觀測到橘球 '+data.observations.toLocaleString()+' 格，結果仍在更新。'
+     draw()
+    }
+   }
+  }catch(e){warn('無法更新快照，後端仍可繼續分析。'+e.message)}
+  setTimeout(()=>sync().catch(e=>warn(e.message)),850)
   return
  }
+ liveIndex=-1;$('liveStatus').hidden=true
  if(summary){
   panel('results');cfg=s.config;drag=null
   $('title').textContent=({verified:'逐格核對通過',review:'時間軸需檢查',interrupted:'已取消，結果不完整',failed:'分析失敗'})[summary.audit]
@@ -267,7 +357,7 @@ async function sync(){
  if(s.error)warn(s.error)
 }
 $('start').onclick=async()=>{
- pause();warn();$('start').disabled=true;$('cancel').disabled=false
+ pause();warn();$('lens').hidden=true;$('start').disabled=true;$('cancel').disabled=false
  try{await api('start',cfg);await sync()}catch(e){warn(e.message);update()}
 }
 $('cancel').onclick=async()=>{await api('cancel');$('cancel').disabled=true}
