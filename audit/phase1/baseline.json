@@ -1,0 +1,324 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "bun": "1.4.5",
+  "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "sha256": {
+    "test_2.mp4": "91df783ab4d26bf350faffaefabe9fb6c172584dfd053a866729b11cc3261c43",
+    "ball_markup.json": "db79a74c3fc2299d84668b7bcc98e4a925ccdee839e6ca00a28c16bc91d85c74",
+    "events_markup.json": "3b92f5bf459c63bb21dfabd7b68d8cbca215d215ce5a7fc79812cd55453b0e22",
+    "strokes.json": "c966d06dbef07b35b57a53e44bd9b6d41c07d3a85de2cb7709fdfd8735b53252"
+  },
+  "bytes": 225118372,
+  "stream": {
+    "codec_name": "h264",
+    "width": 1920,
+    "height": 1080,
+    "r_frame_rate": "120/1",
+    "avg_frame_rate": "120/1",
+    "time_base": "1/15360",
+    "duration": "30.000000",
+    "nb_frames": "3600"
+  },
+  "decoded": 3600,
+  "ptsStep": 128,
+  "corners": [
+    {
+      "x": 355,
+      "y": 634
+    },
+    {
+      "x": 557,
+      "y": 519
+    },
+    {
+      "x": 1339,
+      "y": 535
+    },
+    {
+      "x": 1486,
+      "y": 659
+    }
+  ],
+  "runs": [
+    {
+      "width": 640,
+      "rate": 60,
+      "frames": 1800,
+      "coverage": 0.5,
+      "wallSeconds": 56.48454913699999,
+      "fps": 31.86712167311816,
+      "ballMs": 4.4432100844444875,
+      "cpuPercent": 150.14857920578683,
+      "wait4MaxRssMiB": 103.7578125,
+      "ball": {
+        "labelled": 390,
+        "tp": 335,
+        "fp": 11,
+        "fn": 52,
+        "precision": 0.9682080924855492,
+        "recall": 0.8656330749354005,
+        "f1": 0.9140518417462483
+      },
+      "evenFramesBall": {
+        "labelled": 390,
+        "tp": 335,
+        "fp": 11,
+        "fn": 52,
+        "precision": 0.9682080924855492,
+        "recall": 0.8656330749354005,
+        "f1": 0.9140518417462483
+      },
+      "bounce": {
+        "gt": 28,
+        "detected": 32,
+        "tp": 25,
+        "precision": 0.78125,
+        "recall": 0.8928571428571429,
+        "f1": 0.8333333333333334
+      },
+      "shotProxy": {
+        "note": "opposite-side GT bounce pairs: 1 hit expected, 0 after a serve's own-side bounce",
+        "intervals": 16,
+        "serveIntervals": 3,
+        "exactlyOne": 15,
+        "none": 0,
+        "moreThanOne": 1
+      },
+      "shot150ms": {
+        "toleranceFrames": 18,
+        "tp": 28,
+        "fp": 15,
+        "fn": 1,
+        "inferred": 0,
+        "precision": 0.6511627906976745,
+        "recall": 0.9655172413793104,
+        "f1": 0.7777777777777778
+      },
+      "shot50ms": {
+        "toleranceFrames": 6,
+        "tp": 20,
+        "fp": 23,
+        "fn": 9,
+        "inferred": 0,
+        "precision": 0.46511627906976744,
+        "recall": 0.6896551724137931,
+        "f1": 0.5555555555555556
+      },
+      "bounceCenter": {
+        "pairs": 25,
+        "medianPx": 12.456294785304232,
+        "meanPx": 12.986995753414238
+      }
+    },
+    {
+      "width": 640,
+      "rate": 120,
+      "frames": 3600,
+      "coverage": 1.0,
+      "wallSeconds": 61.48900917399999,
+      "fps": 58.547048462153846,
+      "ballMs": 3.54765254555556,
+      "cpuPercent": 145.47256688895044,
+      "wait4MaxRssMiB": 131.9765625,
+      "ball": {
+        "labelled": 779,
+        "tp": 64,
+        "fp": 2,
+        "fn": 709,
+        "precision": 0.9696969696969697,
+        "recall": 0.08279430789133248,
+        "f1": 0.15256257449344457
+      },
+      "evenFramesBall": {
+        "labelled": 390,
+        "tp": 32,
+        "fp": 1,
+        "fn": 355,
+        "precision": 0.9696969696969697,
+        "recall": 0.082687338501292,
+        "f1": 0.1523809523809524
+      },
+      "bounce": {
+        "gt": 28,
+        "detected": 3,
+        "tp": 3,
+        "precision": 1,
+        "recall": 0.10714285714285714,
+        "f1": 0.19354838709677416
+      },
+      "shotProxy": {
+        "note": "opposite-side GT bounce pairs: 1 hit expected, 0 after a serve's own-side bounce",
+        "intervals": 16,
+        "serveIntervals": 3,
+        "exactlyOne": 4,
+        "none": 12,
+        "moreThanOne": 0
+      },
+      "shot150ms": {
+        "toleranceFrames": 18,
+        "tp": 3,
+        "fp": 2,
+        "fn": 26,
+        "inferred": 0,
+        "precision": 0.6,
+        "recall": 0.10344827586206896,
+        "f1": 0.17647058823529413
+      },
+      "shot50ms": {
+        "toleranceFrames": 6,
+        "tp": 3,
+        "fp": 2,
+        "fn": 26,
+        "inferred": 0,
+        "precision": 0.6,
+        "recall": 0.10344827586206896,
+        "f1": 0.17647058823529413
+      },
+      "bounceCenter": {
+        "pairs": 3,
+        "medianPx": 33.73298891020961,
+        "meanPx": 56.69902829110039
+      }
+    },
+    {
+      "width": 960,
+      "rate": 60,
+      "frames": 1800,
+      "coverage": 0.5,
+      "wallSeconds": 52.88638441300003,
+      "fps": 34.035225133627044,
+      "ballMs": 8.25222650611109,
+      "cpuPercent": 198.0887465890907,
+      "wait4MaxRssMiB": 154.78125,
+      "ball": {
+        "labelled": 390,
+        "tp": 317,
+        "fp": 12,
+        "fn": 70,
+        "precision": 0.9635258358662614,
+        "recall": 0.8191214470284238,
+        "f1": 0.8854748603351955
+      },
+      "evenFramesBall": {
+        "labelled": 390,
+        "tp": 317,
+        "fp": 12,
+        "fn": 70,
+        "precision": 0.9635258358662614,
+        "recall": 0.8191214470284238,
+        "f1": 0.8854748603351955
+      },
+      "bounce": {
+        "gt": 28,
+        "detected": 30,
+        "tp": 24,
+        "precision": 0.8,
+        "recall": 0.8571428571428571,
+        "f1": 0.8275862068965518
+      },
+      "shotProxy": {
+        "note": "opposite-side GT bounce pairs: 1 hit expected, 0 after a serve's own-side bounce",
+        "intervals": 16,
+        "serveIntervals": 3,
+        "exactlyOne": 15,
+        "none": 0,
+        "moreThanOne": 1
+      },
+      "shot150ms": {
+        "toleranceFrames": 18,
+        "tp": 29,
+        "fp": 12,
+        "fn": 0,
+        "inferred": 2,
+        "precision": 0.7073170731707317,
+        "recall": 1.0,
+        "f1": 0.8285714285714286
+      },
+      "shot50ms": {
+        "toleranceFrames": 6,
+        "tp": 13,
+        "fp": 28,
+        "fn": 16,
+        "inferred": 2,
+        "precision": 0.3170731707317073,
+        "recall": 0.4482758620689655,
+        "f1": 0.37142857142857144
+      },
+      "bounceCenter": {
+        "pairs": 24,
+        "medianPx": 8.126737874736714,
+        "meanPx": 14.69060755897579
+      }
+    },
+    {
+      "width": 960,
+      "rate": 120,
+      "frames": 3600,
+      "coverage": 1.0,
+      "wallSeconds": 56.20911678599998,
+      "fps": 64.04654984539185,
+      "ballMs": 5.205570049722233,
+      "cpuPercent": 197.90067227618516,
+      "wait4MaxRssMiB": 166.78515625,
+      "ball": {
+        "labelled": 779,
+        "tp": 28,
+        "fp": 0,
+        "fn": 745,
+        "precision": 1.0,
+        "recall": 0.03622250970245795,
+        "f1": 0.06991260923845194
+      },
+      "evenFramesBall": {
+        "labelled": 390,
+        "tp": 14,
+        "fp": 0,
+        "fn": 373,
+        "precision": 1.0,
+        "recall": 0.03617571059431524,
+        "f1": 0.06982543640897755
+      },
+      "bounce": {
+        "gt": 28,
+        "detected": 1,
+        "tp": 1,
+        "precision": 1,
+        "recall": 0.03571428571428571,
+        "f1": 0.0689655172413793
+      },
+      "shotProxy": {
+        "note": "opposite-side GT bounce pairs: 1 hit expected, 0 after a serve's own-side bounce",
+        "intervals": 16,
+        "serveIntervals": 3,
+        "exactlyOne": 4,
+        "none": 12,
+        "moreThanOne": 0
+      },
+      "shot150ms": {
+        "toleranceFrames": 18,
+        "tp": 2,
+        "fp": 0,
+        "fn": 27,
+        "inferred": 0,
+        "precision": 1.0,
+        "recall": 0.06896551724137931,
+        "f1": 0.12903225806451613
+      },
+      "shot50ms": {
+        "toleranceFrames": 6,
+        "tp": 2,
+        "fp": 0,
+        "fn": 27,
+        "inferred": 0,
+        "precision": 1.0,
+        "recall": 0.06896551724137931,
+        "f1": 0.12903225806451613
+      },
+      "bounceCenter": {
+        "pairs": 1,
+        "medianPx": 2.1560984046602534,
+        "meanPx": 2.1560984046602534
+      }
+    }
+  ]
+}

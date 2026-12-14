@@ -1,0 +1,65 @@
+"""Standalone, script-free local verification summary."""
+from html import escape
+
+
+STATUS = {"verified": "逐格核對通過", "review": "需要檢查",
+          "interrupted": "已中斷", "failed": "未完成"}
+
+
+def write_report(out, d):
+    source = d.get("source", {})
+    video = source.get("video", {})
+    expected = source.get("raw_declared_frames")
+    pct = d["processed_percent"]
+    fps = d.get("mean_playback_fps")
+    label = STATUS[d["status"]]
+    color = "#096446" if d["status"] == "verified" else "#9e470c"
+    cards = [
+        ("原始軌宣告格數", expected or "未知"),
+        ("成功處理", d["processed"]),
+        ("對應播放 PTS", d["paired"]),
+        ("處理數／宣告數", f"{pct:.4f}%" if pct is not None else "未知"),
+    ]
+    stats = "".join(f"<div><dt>{name}</dt><dd>{value}</dd></div>" for name, value in cards)
+    lo, hi = d.get("min_interval"), d.get("max_interval")
+    cadence = "無法確認"
+    if lo and hi:
+        cadence = f"每格 {lo} 秒" if lo == hi else f"{lo} 至 {hi} 秒，間距有變化"
+    rows = [
+        ("原生影像", f"{video.get('width','?')} × {video.get('height','?')}  ·  {video.get('codec_name','?')}  ·  {video.get('pix_fmt','?')}"),
+        ("平均播放影格率", f"{fps:.4f} FPS" if fps else "無法確認"),
+        ("相鄰播放 PTS 間距", cadence),
+        ("原始軌首末 PTS", f"{d.get('first_raw_pts')} → {d.get('last_raw_pts')}　基準 {source.get('raw_base')}" if d.get('first_raw_pts') is not None else "未知"),
+        ("播放首末 PTS", f"{d.get('first_pts')} → {d.get('last_pts')}　基準 {video.get('time_base')}" if d.get('first_pts') is not None and d.get('last_pts') is not None else "未知"),
+        ("原始軌解碼格數", d["decoded"]),
+        ("播放參照格數", source.get("playback_frames", "未知")),
+        ("已解碼但處理失敗", d["failed_frames"]),
+        ("相對來源宣告短缺", d["missing_raw"] if d["missing_raw"] is not None else "未知"),
+        ("音訊", f"{len(source.get('audio',[]))} 條音軌 · {source.get('audio_packets',0)} 個封包" if video else "未知"),
+        ("含核對總耗時", f"{d['elapsed_seconds']:.2f} 秒"),
+        ("全流程處理速度", f"{d['end_to_end_fps']:.2f} 格／秒"),
+    ]
+    table = "".join(f"<tr><th>{key}</th><td>{escape(str(value))}</td></tr>" for key,value in rows)
+    issues = "、".join(f"{escape(k)} × {n}" for k,n in d["issues"].items())
+    note = ("所有原始格均已處理，並成功對上播放參照。"
+            if not issues else f"請查看 issues.csv。即使處理數達到 100%，時間軸仍可能不完整。<br>{issues}")
+    html = f"""<!doctype html><html lang="zh-TW"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<title>逐格解碼驗收 · PingPong Vision</title>
+<style>
+*{{box-sizing:border-box}} body{{margin:0;background:#f3f5f7;color:#16283b;font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif}}
+main{{max-width:940px;margin:auto;padding:5vw 4vw}} header,dt,footer{{color:#496077;font-size:14px}} header{{letter-spacing:1px;font-weight:600}}
+h1{{font-size:clamp(26px,4vw,38px);margin:.35em 0;color:{color}}}h2{{font-size:20px;margin:0 0 10px}}
+dl{{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}}dl div,section{{background:white;border-radius:16px;padding:18px}}
+dd{{font-size:clamp(19px,2.2vw,26px);margin:4px 0;font-variant-numeric:tabular-nums;font-weight:650}}
+p,td{{overflow-wrap:anywhere}}table{{width:100%;border-collapse:collapse}}th,td{{text-align:left;padding:8px;border-top:1px solid #e2e8ef;font-weight:400}}th{{color:#496077;width:40%}}
+footer{{margin:22px 0}}a{{display:inline-block;color:#145990;margin:0 18px 8px 0}}
+@media(max-width:760px){{dl{{grid-template-columns:repeat(2,1fr)}}}}@media print{{main{{padding:0}}}}
+</style><main><header>PINGPONG VISION　/　PHASE 2A</header>
+<h1>{label}</h1><p>{note}</p><dl>{stats}</dl>
+<section><h2>影像與時間軸</h2><table>{table}</table></section>
+<p>{d['capture_note']} 全流程處理速度會受電腦效能影響，離線解碼不依播放速度抽格。</p>
+<footer>這份報告只核對解碼與時間資料，尚未執行球路、擊球或姿態辨識。</footer>
+<a href="frames.csv">逐格資料</a><a href="playback.csv">播放參照</a><a href="audio.csv">音訊封包</a><a href="issues.csv">異常紀錄</a><a href="report.json">JSON 報告</a></main></html>"""
+    (out/"驗收報告.html").write_text(html, encoding="utf8")

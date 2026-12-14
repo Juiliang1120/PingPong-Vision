@@ -15,3 +15,5 @@
 ## 版本管理
 
 本專案以 [Juiliang1120/PingPong-Vision](https://github.com/Juiliang1120/PingPong-Vision) 保存原始碼、說明、可下載版本與公開基準。開發使用獨立分支。請勿提交私人影片、個人分析紀錄、金鑰或本機設定。
+
+[下載檔 SHA-256](downloads/SHA256SUMS) · [上游專案說明](README.upstream.md) · [MIT 授權](LICENSE) · [第三方授權](THIRD_PARTY_NOTICES.md)

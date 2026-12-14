@@ -1,0 +1,4 @@
+# CPython 3.12+ Linux x86_64 or macOS 14+ Apple Silicon
+av==19.1.0 \
+    --hash=sha256:11b038fd6a842030fb7d2bc9bb43c1fe3fe57009f98fe7c9ac9a5c26e1c4c190 \
+    --hash=sha256:13cc54108dbbc010a15d94692319dd4184ec21cba46616f0517bf589dbdf8143

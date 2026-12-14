@@ -1,0 +1,140 @@
+{
+  "video": "data/videos/test_2.mp4",
+  "frames": [
+    0,
+    3599
+  ],
+  "step": 1,
+  "effectiveFps": 120,
+  "procWidth": 640,
+  "delegate": null,
+  "perfMs": {
+    "ballMs": 3.288560289444399,
+    "poseMs": 0,
+    "ms": 3.288560289444399
+  },
+  "ball": {
+    "radiusPx": 20,
+    "annotatedVisibleFrames": 773,
+    "recall": 0.8913324708926261,
+    "precision": 0.9676966292134831,
+    "framesWithBall": 2102,
+    "framesEvaluated": 3600
+  },
+  "bounce": {
+    "toleranceFrames": 6,
+    "gt": 28,
+    "detected": 32,
+    "tp": 25,
+    "precision": 0.78125,
+    "recall": 0.8928571428571429,
+    "f1": 0.8333333333333334,
+    "scoredUntilFrame": 3267,
+    "falsePositives": [
+      292,
+      466,
+      633,
+      738,
+      965,
+      1132,
+      2415
+    ],
+    "falsePositivesInsideSameSideGtGap": [
+      292,
+      466,
+      633,
+      738,
+      965,
+      2415
+    ],
+    "missed": [
+      1152,
+      1177,
+      1200
+    ],
+    "precisionIfGtGapsCounted": 0.96875
+  },
+  "bounceWin": {
+    "windows": [
+      [
+        88,
+        1212
+      ],
+      [
+        2207,
+        2831
+      ],
+      [
+        3172,
+        3237
+      ]
+    ],
+    "gt": 28,
+    "detected": 32,
+    "tp": 25,
+    "precision": 0.78125,
+    "recall": 0.8928571428571429,
+    "f1": 0.8333333333333334
+  },
+  "rallies": [
+    {
+      "gtStart": 92,
+      "gtEnd": 1200,
+      "gtNetCrossings": 10,
+      "gtBounces": 16,
+      "ourShotsInWindow": 19,
+      "ourRallySegments": 1,
+      "ourRalliesWithBounce": 1
+    },
+    {
+      "gtStart": 2211,
+      "gtEnd": 2819,
+      "gtNetCrossings": 10,
+      "gtBounces": 10,
+      "ourShotsInWindow": 12,
+      "ourRallySegments": 1,
+      "ourRalliesWithBounce": 1
+    },
+    {
+      "gtStart": 3176,
+      "gtEnd": 3225,
+      "gtNetCrossings": 1,
+      "gtBounces": 2,
+      "ourShotsInWindow": 0,
+      "ourRallySegments": 1,
+      "ourRalliesWithBounce": 1
+    }
+  ],
+  "shotsBetweenBounces": {
+    "note": "opposite-side GT bounce pairs: 1 hit expected, 0 after a serve's own-side bounce",
+    "intervals": 16,
+    "serveIntervals": 3,
+    "exactlyOne": 15,
+    "none": 0,
+    "moreThanOne": 1
+  },
+  "speed": null,
+  "serveStart": {
+    "note": "GT serve = first annotated bounce after a >0.8 s pause; hit = app rallyStart in [-2 s, +0.1 s] of it",
+    "gt": 3,
+    "detected": 3,
+    "tp": 2,
+    "recall": 0.6666666666666666,
+    "precision": 0.6666666666666666,
+    "medianLeadS": 1.65
+  },
+  "netCrossing": {
+    "note": "OpenTTGames 'net' = ball passes over the net (not a let); app crossing from the tracked ball path",
+    "gt": 21,
+    "detected": 35,
+    "tp": 21,
+    "recall": 1,
+    "precision": 0.6
+  },
+  "netX": 920,
+  "rallyShotMeanAbsErr": 4,
+  "pose": {
+    "framesBoth": 0,
+    "framesAny": 0
+  }
+}
