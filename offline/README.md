@@ -42,3 +42,12 @@ Linux x86_64，CPython 3.12.14，PyAV 19.1.0，FFprobe 與 FFmpeg CLI 7.1.5。�
 | 自動化測試 | 10 項通過，詳見 test_decode.py |
 
 合成片涵蓋 30、60、120、240 FPS，8 格 3840×2160 HEVC Main10 120 FPS 旋轉 MOV、未壓縮 RGB MOV、VFR、非零起始與 AAC、相同像素慢放、編輯隱藏格、多軌、截斷與非影片、輸入被修改、回呼錯誤與中斷。此處不是實際 iPhone 慢動作或 M4 的結果。使用者的 IMG_2020.MOV 仍需在當地驗收。
+
+## Phase 2A.2 選檔與 FFprobe 相容性
+
+雙擊 Mac 啟動器時透過系統選檔視窗選擇影片。傳入影片路徑可直接開始。取消或對話框失敗時都不會自動讀取其他影片。選檔發生在載入執行元件和建立報告之前。只在本機 HTML 顯示檔名。
+
+- Mac 的 npm 安裝包 5.0.1 實際包含 FFprobe 4.4.1。使用此版在 Linux 上重現了 2A.1 讀取規格即失敗的情況，錯誤為 `No match for section 'stream_side_data'`。新版直接讀取解碼影格的旋轉資料，並支援 4.x 使用的 `pkt_pts` 與新版 `pts`。逐行讀取 FRAME 和 PACKET 區段，避開舊版 compact 把 side_data 接在封包位置後面的問題。
+- 若 FFprobe 讀取規格時執行失敗，改用 PyAV 套用與略過編輯清單各解碼一次，保留音訊封包索引。報告會列出 FFprobe 的診斷及 `ffprobe_fallback`，這種結果不算獨立驗證通過。錯誤訊息不列出完整命令列。JSON 採 Unicode 跳脫避免本機瀏覽器自動判斷錯誤編碼。
+- 在 Linux 分別使用 FFprobe 4.4.1 及 7.1.5 跑過 12 項測試。重跑舊版測試時只需把舊版 ffprobe 放在 PATH 前端，測試片仍用 FFmpeg 7 產生。以 Bash 3.2、5.2 執行 `bash deploy/phase2a/test-picker.sh` 與 `bash deploy/phase2a/test-runtime.sh`，涵蓋模擬選檔、中文路徑、取消、選檔失敗、命令列選片與快取。仍需實機確認 macOS 原生視窗及實際 iPhone 影片。
+- 使用 FFprobe 4.4.1 重新核對公開 test_2.mp4，3,600 格全數對上，frames.csv 與 FFprobe 7.1.5 的基準逐位元組一致。

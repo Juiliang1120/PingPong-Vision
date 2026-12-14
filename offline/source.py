@@ -69,18 +69,84 @@ class Source:
         self.db.close()
         (self.out / ".playback.sqlite").unlink(missing_ok=True)
 
+    def _playback(self):
+        # Keep the normal edit list for the reference, even on the fallback path.
+        return av.open(str(self.path), format="mov", options={
+            "protocol_whitelist": "file", "enable_drefs": "0", "ignore_editlist": "0"})
+
+    def _pyav_metadata(self):
+        items = []
+        with self._playback() as container:
+            for s in container.streams:
+                if s.type not in ("audio", "video"):
+                    continue
+                ctx = s.codec_context
+                row = dict(index=s.index, codec_type=s.type, codec_name=ctx.name,
+                           time_base=str(s.time_base), start_pts=s.start_time,
+                           duration_ts=s.duration, nb_frames=s.frames or None)
+                if s.type == "video":
+                    row.update(width=ctx.width, height=ctx.height, pix_fmt=ctx.pix_fmt,
+                               avg_frame_rate=str(s.average_rate) if s.average_rate else None,
+                               disposition={"attached_pic": bool(s.disposition & av.stream.Disposition.attached_pic)})
+                else:
+                    row.update(sample_rate=ctx.sample_rate, channels=ctx.channels)
+                items.append(row)
+        return items
+
+    def _pyav_records(self, kind):
+        with self._playback() as container:
+            if kind == "packet":
+                for p in container.demux(audio=tuple(range(len(container.streams.audio)))):
+                    if p.size:
+                        yield dict(stream_index=p.stream.index, pts=p.pts, dts=p.dts,
+                                   duration=p.duration, pos=p.pos, size=p.size)
+                return
+            video = container.streams[self.stream]
+            video.codec_context.copy_opaque = True
+            video.codec_context.thread_count = self.threads
+            video.codec_context.options = {"err_detect": "explode"}
+            for p in container.demux(video):
+                if p.size:
+                    p.opaque = (p.pos,)
+                for frame in p.decode():
+                    if frame.is_corrupt or frame.decode_error_flags:
+                        self.issue("corrupt_reference_frame", pos=(frame.opaque or (None,))[0])
+                    yield dict(pts=frame.pts, pkt_pos=(frame.opaque or (None,))[0])
+
+    def _fallback(self, reason):
+        self.info.update(reference_engine="PyAV", probe_diagnostic=reason)
+        self.issue("ffprobe_fallback")
+        print("FFprobe 無法建立參照，改用 PyAV 核對播放與原始軌。", reason, flush=True)
+        return self._pyav_metadata()
+
     def metadata(self):
+        # FFprobe 4.4.1 lacks the stream_side_data section name. Rotation is
+        # recorded directly from each decoded frame instead.
         fields = ("stream=index,codec_type,codec_name,width,height,pix_fmt,color_range,color_space,"
                   "color_transfer,color_primaries,time_base,start_pts,duration_ts,avg_frame_rate,"
-                  "r_frame_rate,nb_frames,sample_rate,channels:stream_disposition=attached_pic:"
-                  "stream_side_data=rotation:format=duration,size")
-        proc = subprocess.run(self.cmd + ["-show_entries", fields, "-of", "json", str(self.path)],
-                              capture_output=True, check=True)
-        if proc.stderr:
-            self.issue("probe_metadata_error")
-        streams = json.loads(proc.stdout)["streams"]
+                  "r_frame_rate,nb_frames,sample_rate,channels:stream_disposition=attached_pic")
+        self.info["reference_engine"] = "FFprobe"
+        try:
+            proc = subprocess.run(self.cmd + ["-show_entries", fields, "-of", "json", str(self.path)],
+                                  capture_output=True)
+        except OSError as exc:
+            streams = self._fallback(f"FFprobe 無法啟動（{type(exc).__name__}）")
+        else:
+            diagnostic = proc.stderr.decode("utf8", "replace").strip().replace(str(self.path), "<影片>")
+            if proc.returncode:
+                streams = self._fallback(f"FFprobe 結束碼 {proc.returncode}　{diagnostic[:500]}")
+            else:
+                if diagnostic:
+                    self.info["probe_diagnostic"] = diagnostic[:500]
+                    self.issue("probe_metadata_error")
+                try:
+                    streams = json.loads(proc.stdout)["streams"]
+                except (KeyError, ValueError, TypeError):
+                    streams = self._fallback("FFprobe 沒有傳回可讀取的媒體規格。")
         videos = [s for s in streams if s["codec_type"] == "video"
                   and not s.get("disposition", {}).get("attached_pic")]
+        if not videos:
+            raise ValueError("找不到可解碼的視訊軌。請確認所選檔案為完整的 MOV 或 MP4 影片。")
         if self.stream is None and len(videos) != 1:
             raise ValueError(f"請用 --stream 選擇一條視訊軌，可用編號 {[s['index'] for s in videos]}")
         video = next((s for s in videos if self.stream in (None, s["index"])), None)
@@ -95,17 +161,30 @@ class Source:
                          raw_declared_frames=None, reference_complete=False)
 
     def _records(self, kind, selector, fields):
+        if self.info["reference_engine"] == "PyAV":
+            yield from self._pyav_records(kind)
+            return
         # Stderr goes to disk, never blocks a pipe or floods memory on damaged files.
         args = self.cmd + ["-select_streams", selector, "-show_entries",
-                           f"{kind}={fields}", "-of", "compact=p=1:nk=0", str(self.path)]
+                           f"{kind}={fields}", "-of", "default=nw=0:nk=0", str(self.path)]
         with (self.out / f"ffprobe-{kind}.log").open("wb") as log:
             p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=log, text=True)
             try:
+                # Old compact writers can attach "side_data" to the last number.
+                # Section markers keep packet positions separate from that metadata.
+                begin, end = f"[{kind.upper()}]", f"[/{kind.upper()}]"
+                record = None
                 for line in p.stdout:
-                    head, *parts = line.strip().split("|")
-                    if head == kind:
-                        yield dict(x.split("=", 1) for x in parts if "=" in x)
-                if p.wait() or log.tell():
+                    text = line.strip()
+                    if text == begin:
+                        record = {}
+                    elif text == end and record is not None:
+                        yield record
+                        record = None
+                    elif record is not None and "=" in text:
+                        key, value = text.split("=", 1)
+                        record[key] = value
+                if p.wait() or log.tell() or record is not None:
                     self.info["probe_error"] = True
                     self.issue("probe_"+kind+"_error")
             finally:
@@ -128,9 +207,13 @@ class Source:
         with (self.out / "playback.csv").open("w", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(["playback_index", "pts", "time_base", "offset"])
-            for i, record in enumerate(self._records("frame", str(self.stream), "pts,pkt_pos")):
+            for i, record in enumerate(self._records("frame", str(self.stream), "pts,pkt_pts,pkt_pos")):
                 pos = integer(record.get("pkt_pos"))
+                # FFprobe 4.x calls the decoded frame PTS pkt_pts. Never use
+                # DTS or best_effort_timestamp as a substitute for missing PTS.
                 pts = integer(record.get("pts"))
+                if pts is None:
+                    pts = integer(record.get("pkt_pts"))
                 if pos is None or pos < 0 or pts is None:
                     self.issue("reference_missing_field", ref=i, pos=pos)
                 writer.writerow([i, pts, str(self.base), pos])

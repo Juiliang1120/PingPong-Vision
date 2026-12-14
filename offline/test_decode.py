@@ -3,6 +3,7 @@ import contextlib
 import csv
 from fractions import Fraction as Q
 import io
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -152,6 +153,37 @@ class DecodeTests(unittest.TestCase):
         self.assertLess(data["processed"], 60)
         path.write_bytes(b"not a video")
         self.assertEqual(self.run_audit(path)["status"], "failed")
+
+    def test_failed_metadata_command_uses_pyav_and_keeps_audio(self):
+        path = self.movie("測試 & <雙人>.mov", inputs=["-f", "lavfi", "-i", "sine=d=0.5:r=48000"],
+                          extra=["-c:a", "aac"])
+        probe = self.root/"old-probe"
+        probe.write_text("#!/bin/sh\necho 'No match for section <bad>' >&2\nexit 1\n")
+        probe.chmod(0o700)
+        data = self.run_audit(path, probe=str(probe))
+        self.assertEqual(data["status"], "review", data)
+        self.assertEqual(data["source"]["reference_engine"], "PyAV")
+        self.assertEqual((data["processed"], data["paired"]), (16, 16))
+        self.assertTrue(read(self.out/"audio.csv"))
+        self.assertEqual(data["issues"], {"ffprobe_fallback": 1})
+        report = (self.out/"驗收報告.html").read_text()
+        self.assertIn("&lt;雙人&gt;", report)
+        self.assertIn("No match for section &lt;bad&gt;", report)
+        self.assertNotIn(str(self.root), report)
+        text = (self.out/"report.json").read_text(encoding="ascii")
+        self.assertIn("拍攝", json.loads(text)["capture_note"])
+
+    def test_missing_probe_and_bad_movie_report_diagnosis(self):
+        path = self.root/"壞檔.mp4"
+        path.write_bytes(b"invalid video")
+        data = self.run_audit(path, probe=str(self.root/"no-ffprobe"))
+        self.assertEqual(data["status"], "failed")
+        report = (self.out/"驗收報告.html").read_text()
+        self.assertIn("讀取影片規格失敗", report)
+        self.assertIn("無法啟動", report)
+        self.assertNotIn('href="playback.csv"', report)
+        self.assertNotIn("原始軌宣告格數", report)
+        self.assertNotIn(str(self.root), report)
 
     def test_multi_track_no_silent_guess(self):
         original = self.movie()

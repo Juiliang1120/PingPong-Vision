@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
-prefix = "PingPong-Vision-Phase2A-1/"
+prefix = "PingPong-Vision-Phase2A-2/"
 manifest = []
 files = [here/name for name in ("Start.command", "runtime.sh", "README.md")]
 files += [root/"offline"/name for name in ("source.py", "decode.py", "report.py",

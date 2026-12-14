@@ -39,7 +39,7 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
 
     def save():
         tmp = out / ".report.tmp"
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n", encoding="utf8")
+        tmp.write_text(json.dumps(data, ensure_ascii=True, indent=2)+"\n", encoding="utf8")
         tmp.replace(out / "report.json")
 
     def progress(stage, n, total, since):
@@ -66,15 +66,19 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
         first = prev = prev_raw = offset = None
         min_step = max_step = None
         finished = False
+        stage = "建立本機索引"
         try:
             with Source(path, out, probe, stream, threads, issue) as src:
                 data["source"] = src.info
+                stage = "讀取影片規格"
                 src.metadata()
                 video = src.info["video"]
                 declared = int(video.get("nb_frames") or 0) or None
                 print(f"{video['codec_name']} {video['width']}×{video['height']}　"
                       f"平均播放率 {video.get('avg_frame_rate')}　音軌 {len(src.info['audio'])} 條")
+                stage = "建立播放參照"
                 src.index_playback(lambda n: progress("① 核對播放時間軸", n, declared, start))
+                stage = "原尺寸逐格解碼"
                 begin = time.monotonic()
                 data["index_seconds"] = begin-start
                 for sample in src.frames():
@@ -82,6 +86,7 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
                     data["decoded"] += 1
                     raw, pts = sample.raw_time, sample.playback_time
                     if i == 0:
+                        data["rotation"] = frame.rotation
                         data["first_raw_pts"] = frame.pts
                         data["first_pts"] = sample.playback_pts
                     data.update(last_pts=sample.playback_pts, last_raw_pts=frame.pts)
@@ -140,7 +145,13 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
             issue("interrupted")
         except Exception as exc:
             issue("fatal", detail=type(exc).__name__)
-            data["error"] = str(exc).replace(str(path), "<影片>")[:300]
+            data["error_stage"] = stage
+            reason = str(exc).replace(str(path), "<影片>").replace(str(out), "<報告目錄>")
+            if isinstance(exc, PermissionError):
+                reason = "無法讀取檔案，請確認終端機有權讀取影片所在的資料夾。"
+            elif isinstance(exc, av.error.InvalidDataError):
+                reason = "無法辨識影片資料，請確認檔案已完整下載，並可在 QuickTime 中播放。"
+            data["error"] = f"{type(exc).__name__}　{reason[:500]}"
         try:
             if identity(path) != initial:
                 issue("source_changed")
@@ -168,7 +179,7 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
     pct = data["processed_percent"]
     speed = data.get("mean_playback_fps")
     summary = [
-        "PingPong Vision • Phase 2A　"+result[data["status"]],
+        "PingPong Vision • Phase 2A.2　"+result[data["status"]],
         f"來源宣告 {expected or '未知'} 格　播放參照 {info.get('playback_frames',0)} 格",
         f"已解碼 {data['decoded']} 格　處理成功 {data['processed']} 格　對上播放 PTS {data['paired']} 格",
         f"已解碼但處理失敗 {data['failed_frames']} 格　來源短缺 {data['missing_raw'] if data['missing_raw'] is not None else '未知'} 格",
@@ -181,10 +192,12 @@ def audit(path, out, *, probe="ffprobe", stream=None, threads=2, visit=None):
     if errors:
         summary.append("異常項目見 issues.csv　"+str(dict(errors)))
     if "error" in data:
-        summary.append(data["error"])
+        summary.append(data["error_stage"]+"失敗　"+data["error"])
+    if info.get("probe_diagnostic"):
+        summary.append(info["probe_diagnostic"])
     text = "\n".join(summary)+"\n"
     (out/"結果.txt").write_text(text, encoding="utf8")
-    write_report(out, data)
+    write_report(out, data, path.name)
     print(text, flush=True)
     return data
 

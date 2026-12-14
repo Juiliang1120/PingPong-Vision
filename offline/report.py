@@ -6,7 +6,7 @@ STATUS = {"verified": "逐格核對通過", "review": "需要檢查",
           "interrupted": "已中斷", "failed": "未完成"}
 
 
-def write_report(out, d):
+def write_report(out, d, filename=""):
     source = d.get("source", {})
     video = source.get("video", {})
     expected = source.get("raw_declared_frames")
@@ -26,6 +26,7 @@ def write_report(out, d):
     if lo and hi:
         cadence = f"每格 {lo} 秒" if lo == hi else f"{lo} 至 {hi} 秒，間距有變化"
     rows = [
+        ("時間軸核對工具", source.get("reference_engine", "未知")),
         ("原生影像", f"{video.get('width','?')} × {video.get('height','?')}  ·  {video.get('codec_name','?')}  ·  {video.get('pix_fmt','?')}"),
         ("平均播放影格率", f"{fps:.4f} FPS" if fps else "無法確認"),
         ("相鄰播放 PTS 間距", cadence),
@@ -41,8 +42,26 @@ def write_report(out, d):
     ]
     table = "".join(f"<tr><th>{key}</th><td>{escape(str(value))}</td></tr>" for key,value in rows)
     issues = "、".join(f"{escape(k)} × {n}" for k,n in d["issues"].items())
-    note = ("所有原始格均已處理，並成功對上播放參照。"
-            if not issues else f"請查看 issues.csv。即使處理數達到 100%，時間軸仍可能不完整。<br>{issues}")
+    if d["status"] == "failed":
+        label = escape(d.get("error_stage", "處理")) + "失敗"
+        note = escape(d.get("error", "無法完成解碼。"))
+        if not d["decoded"]:
+            stats = table = ""
+            note += "<br>未完成任何影格。請重新執行 Start.command 選取影片。"
+    elif d["status"] == "interrupted":
+        note = "本次已取消，僅保留中斷前的資料。"
+    elif not issues:
+        note = "所有原始格均已處理，並成功對上播放參照。"
+    else:
+        note = "請查看異常紀錄。<br>"+issues
+    if source.get("reference_engine") == "PyAV":
+        note += "<br>已改用 PyAV 建立播放參照，缺少獨立 FFprobe 核對，未列為通過。"
+    if source.get("probe_diagnostic"):
+        note += "<br>"+escape(source["probe_diagnostic"])
+    details = f"<dl>{stats}</dl><section><h2>影像與時間軸</h2><table>{table}</table></section>" if table else ""
+    files = [("frames.csv", "逐格資料"), ("playback.csv", "播放參照"), ("audio.csv", "音訊封包"),
+             ("issues.csv", "異常紀錄"), ("report.json", "JSON 報告"), ("結果.txt", "文字摘要")]
+    links = "".join(f'<a href="{name}">{title}</a>' for name, title in files if (out/name).is_file())
     html = f"""<!doctype html><html lang="zh-TW"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
@@ -56,10 +75,9 @@ dd{{font-size:clamp(19px,2.2vw,26px);margin:4px 0;font-variant-numeric:tabular-n
 p,td{{overflow-wrap:anywhere}}table{{width:100%;border-collapse:collapse}}th,td{{text-align:left;padding:8px;border-top:1px solid #e2e8ef;font-weight:400}}th{{color:#496077;width:40%}}
 footer{{margin:22px 0}}a{{display:inline-block;color:#145990;margin:0 18px 8px 0}}
 @media(max-width:760px){{dl{{grid-template-columns:repeat(2,1fr)}}}}@media print{{main{{padding:0}}}}
-</style><main><header>PINGPONG VISION　/　PHASE 2A</header>
-<h1>{label}</h1><p>{note}</p><dl>{stats}</dl>
-<section><h2>影像與時間軸</h2><table>{table}</table></section>
+</style><main><header>PINGPONG VISION　/　PHASE 2A.2</header>
+<h1>{label}</h1><p><b>{escape(filename)}</b></p><p>{note}</p>{details}
 <p>{d['capture_note']} 全流程處理速度會受電腦效能影響，離線解碼不依播放速度抽格。</p>
 <footer>這份報告只核對解碼與時間資料，尚未執行球路、擊球或姿態辨識。</footer>
-<a href="frames.csv">逐格資料</a><a href="playback.csv">播放參照</a><a href="audio.csv">音訊封包</a><a href="issues.csv">異常紀錄</a><a href="report.json">JSON 報告</a></main></html>"""
+{links}</main></html>"""
     (out/"驗收報告.html").write_text(html, encoding="utf8")
